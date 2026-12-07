@@ -23,6 +23,7 @@ import {
   getSampleLabels,
   narrowToRole,
 } from "./metadata";
+import { applyParams, templateParams } from "./params";
 import type { BlockArgs, BlockData, RunManifest } from "./types";
 
 export { fromAbundanceSelection, toAbundanceSelection } from "./abundance";
@@ -344,28 +345,9 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
   /** Exposed so the UI can show it as the subtitle field's placeholder. */
   .output("defaultBlockLabel", (ctx) => deriveBlockLabel(ctx.data))
 
-  /**
-   * The inverse of the data model's `init`, field for field. Mandatory — `done()` throws
-   * without it. The value snapshots are included: without them a templated gate ladder arrives
-   * unrunnable, and making it runnable destroys the ladder.
-   */
-  .templateParams((data) => ({
-    abundanceRef: data.abundanceRef,
-    filterRef: data.filterRef,
-    conditionColumnRef: data.conditionColumnRef,
-    gateColumnRef: data.gateColumnRef,
-    sortFractionColumnRef: data.sortFractionColumnRef,
-    gateOrder: data.gateOrder,
-    gateValues: data.gateValues,
-    gateColumnLabel: data.gateColumnLabel,
-    conditionValues: data.conditionValues,
-    excludedConditions: data.excludedConditions,
-    readFloor: data.readFloor,
-    gatesOrdered: data.gatesOrdered,
-    inputGate: data.inputGate,
-    baseline: data.baseline,
-    baselineSequence: data.baselineSequence,
-  }))
+  /** Mandatory — `done()` throws without it. The two are inverses; see `params.ts`. */
+  .templateParams(templateParams)
+  .applyParams(applyParams)
 
   /** Constant. What an instance is configured for belongs in the subtitle. */
   .title(() => "Sort-Seq Analysis")
