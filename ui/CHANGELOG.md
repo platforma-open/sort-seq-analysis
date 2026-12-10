@@ -1,5 +1,14 @@
 # @platforma-open/milaboratories.sort-seq-analysis.ui
 
+## 2.1.0
+
+### Patch Changes
+
+- 8179c81: Update SDK to 1.97.
+- Updated dependencies [f09be44]
+- Updated dependencies [8179c81]
+  - @platforma-open/milaboratories.sort-seq-analysis.model@2.1.0
+
 ## 2.0.1
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @platforma-open/milaboratories.sort-seq-analysis.model
 
+## 2.1.0
+
+### Minor Changes
+
+- f09be44: The block declares `applyParams`, the inverse of `templateParams`: params set the dataset, the metadata columns, the gate ladder and the run recipe, and keep the subtitle, the table states and the charts of a configured block.
+
+### Patch Changes
+
+- 8179c81: Update SDK to 1.97.
+
 ## 2.0.1
 
 ### Patch Changes
