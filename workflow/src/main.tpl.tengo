@@ -274,7 +274,6 @@ wf.body(func(args) {
 			variantsBuilder.setAxisHeader(proteinAxisSpec, "proteinKey")
 			variantsBuilder.add(proteinLinker, { header: "link" })
 		}
-		variantsBuilder.mem("8GiB")
 		variantsBuilder.cpu(1)
 		variantsTsv = variantsBuilder.build()
 	}
@@ -287,7 +286,6 @@ wf.body(func(args) {
 		parentsBuilder.setAxisHeader(variantAxisSpec.name, "variantKey")
 		parentsBuilder.setAxisHeader(parentLinkAxisSpec, "parentId")
 		parentsBuilder.add(parentLinker, { header: "link" })
-		parentsBuilder.mem("8GiB")
 		parentsBuilder.cpu(1)
 		parentsTsv = parentsBuilder.build()
 	}
@@ -336,12 +334,14 @@ wf.body(func(args) {
 	//////// Stage 4: one invocation, covering every condition ////////
 
 	// One call for every condition: nothing outside the arithmetic is per-condition.
+	// 2x measured need
+	scoreRam := exec.formula.size("reads").times(15).plus(exec.formula.gib(1)).
+		atLeast(exec.formula.gib(4)).staticFallback("16GiB")
 	execBuilder := exec.builder().
 		software(scoreSw).
-		mem("16GiB").
-		cpu(4).
+		resources({ onCPU: { cpu: 4, ram: scoreRam } }).
 		writeFile(PARAMS_FILE, canonical.encode(paramsPayload)).
-		addFile(READS_FILE, readsTsv).
+		addFile(READS_FILE, readsTsv, { tag: "reads" }).
 		arg("--reads").arg(READS_FILE).
 		arg("--params").arg(PARAMS_FILE).
 		arg("--out-dir").arg(".").
