@@ -132,7 +132,7 @@ self.body(func(inputs) {
 			columns: [{ column: valueColumn, id: id, spec: valueSpec }],
 			storageFormat: "Parquet",
 			partitionKeyLength: 0
-		}, { splitDataAndSpec: true, cpu: 1, mem: "8GiB" })
+		}, { splitDataAndSpec: true, cpu: 1 })
 	}
 
 	collect := func(target, entryTrace, imported) {
