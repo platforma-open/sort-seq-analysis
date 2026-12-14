@@ -364,7 +364,7 @@ wf.body(func(args) {
 		execBuilder.arg("--parents").arg(PARENTS_FILE)
 	}
 
-	score := execBuilder.run()
+	score := execBuilder.oomRetry().run()
 
 	//////// Stage 5: construct the columns the manifest names ////////
 
