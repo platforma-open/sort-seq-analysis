@@ -14,6 +14,7 @@
 // itself, so a named constant in key position emits the constant's NAME.
 
 self := import("@platforma-sdk/workflow-tengo:tpl")
+feats := import("@platforma-sdk/workflow-tengo:feats")
 xsv := import("@platforma-sdk/workflow-tengo:pframes.xsv")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 pSpec := import("@platforma-sdk/workflow-tengo:pframes.spec")
@@ -132,7 +133,7 @@ self.body(func(inputs) {
 			columns: [{ column: valueColumn, id: id, spec: valueSpec }],
 			storageFormat: "Parquet",
 			partitionKeyLength: 0
-		}, { splitDataAndSpec: true, cpu: 1 })
+		}, { splitDataAndSpec: true, cpu: 1, mem: feats.hasBlobSize ? undefined : "8GiB" })
 	}
 
 	collect := func(target, entryTrace, imported) {

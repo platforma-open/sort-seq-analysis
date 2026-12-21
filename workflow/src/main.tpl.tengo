@@ -15,8 +15,11 @@
 //   * pair, order or relate conditions;
 //   * decide which columns exist or what they declare. The manifest supplies both.
 
+feats := import("@platforma-sdk/workflow-tengo:feats")
 wf := import("@platforma-sdk/workflow-tengo:workflow")
 exec := import("@platforma-sdk/workflow-tengo:exec")
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 render := import("@platforma-sdk/workflow-tengo:render")
@@ -274,6 +277,7 @@ wf.body(func(args) {
 			variantsBuilder.setAxisHeader(proteinAxisSpec, "proteinKey")
 			variantsBuilder.add(proteinLinker, { header: "link" })
 		}
+		if !feats.hasBlobSize { variantsBuilder.mem("8GiB") }
 		variantsBuilder.cpu(1)
 		variantsTsv = variantsBuilder.build()
 	}
@@ -286,6 +290,7 @@ wf.body(func(args) {
 		parentsBuilder.setAxisHeader(variantAxisSpec.name, "variantKey")
 		parentsBuilder.setAxisHeader(parentLinkAxisSpec, "parentId")
 		parentsBuilder.add(parentLinker, { header: "link" })
+		if !feats.hasBlobSize { parentsBuilder.mem("8GiB") }
 		parentsBuilder.cpu(1)
 		parentsTsv = parentsBuilder.build()
 	}
@@ -364,7 +369,10 @@ wf.body(func(args) {
 		execBuilder.arg("--parents").arg(PARENTS_FILE)
 	}
 
-	score := execBuilder.oomRetry().run()
+	if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
+		execBuilder.oomRetry()
+	}
+	score := execBuilder.run()
 
 	//////// Stage 5: construct the columns the manifest names ////////
 
