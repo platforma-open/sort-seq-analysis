@@ -18,6 +18,7 @@
 feats := import("@platforma-sdk/workflow-tengo:feats")
 wf := import("@platforma-sdk/workflow-tengo:workflow")
 exec := import("@platforma-sdk/workflow-tengo:exec")
+resources := import(":resources")
 execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 assets := import("@platforma-sdk/workflow-tengo:assets")
@@ -339,12 +340,9 @@ wf.body(func(args) {
 	//////// Stage 4: one invocation, covering every condition ////////
 
 	// One call for every condition: nothing outside the arithmetic is per-condition.
-	// 2x measured need
-	scoreRam := exec.formula.size("reads").times(15).plus(exec.formula.gib(1)).
-		atLeast(exec.formula.gib(4)).staticFallback("16GiB")
 	execBuilder := exec.builder().
 		software(scoreSw).
-		resources({ onCPU: { cpu: 4, ram: scoreRam } }).
+		resources({ onCPU: { cpu: 4, ram: resources.scoreRam() } }).
 		writeFile(PARAMS_FILE, canonical.encode(paramsPayload)).
 		addFile(READS_FILE, readsTsv, { tag: "reads" }).
 		arg("--reads").arg(READS_FILE).
