@@ -1,6 +1,7 @@
 f := import("@platforma-sdk/workflow-tengo:exec.formula")
 
 // Optional annotation tables can be larger than the reads table.
+// Backends without resource formulas use the previous 16 GiB request.
 scoreRam := func() {
 	annotations := f.size("annotations", { default: 0 }).times(11)
 	return f.size("reads").times(15).plus(annotations).plus(f.gib(1)).
@@ -9,6 +10,8 @@ scoreRam := func() {
 
 // The compressed reads frame expands into a long table during export.
 sizeReads := func(wf, hasBlobSize) {
+	// Older backends cannot determine input size.
+	// Preserve the previous 16 GiB allocation on those backends.
 	if hasBlobSize {
 		wf.memSlope(140)
 	} else {

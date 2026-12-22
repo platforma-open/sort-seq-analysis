@@ -128,6 +128,8 @@ self.body(func(inputs) {
 	// `id` is the frame entry key and must be unique per condition, or the second import
 	// overwrites the first.
 	importOne := func(file, valueColumn, id, valueSpec, axes) {
+		// Older backends cannot determine input size.
+		// Preserve the previous 8 GiB allocation on those backends.
 		return xsv.importFile(file, "tsv", {
 			axes: axes,
 			columns: [{ column: valueColumn, id: id, spec: valueSpec }],

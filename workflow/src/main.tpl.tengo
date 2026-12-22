@@ -257,6 +257,8 @@ wf.body(func(args) {
 			variantsBuilder.setAxisHeader(proteinAxisSpec, "proteinKey")
 			variantsBuilder.add(proteinLinker, { header: "link" })
 		}
+		// Older backends cannot determine input size.
+		// Preserve the previous 8 GiB allocation on those backends.
 		if !feats.hasBlobSize { variantsBuilder.mem("8GiB") }
 		variantsBuilder.cpu(1)
 		variantsTsv = variantsBuilder.build()
@@ -270,6 +272,8 @@ wf.body(func(args) {
 		parentsBuilder.setAxisHeader(variantAxisSpec.name, "variantKey")
 		parentsBuilder.setAxisHeader(parentLinkAxisSpec, "parentId")
 		parentsBuilder.add(parentLinker, { header: "link" })
+		// Older backends cannot determine input size.
+		// Preserve the previous 8 GiB allocation on those backends.
 		if !feats.hasBlobSize { parentsBuilder.mem("8GiB") }
 		parentsBuilder.cpu(1)
 		parentsTsv = parentsBuilder.build()
