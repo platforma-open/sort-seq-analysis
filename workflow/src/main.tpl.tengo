@@ -18,6 +18,7 @@
 feats := import("@platforma-sdk/workflow-tengo:feats")
 wf := import("@platforma-sdk/workflow-tengo:workflow")
 exec := import("@platforma-sdk/workflow-tengo:exec")
+exportInput := import(":export-reads")
 resources := import(":resources")
 execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
@@ -147,7 +148,6 @@ wf.body(func(args) {
 	inputGate := is_undefined(args.inputGate) ? undefined : pickedValue(args.inputGate)
 
 	abundanceSpec := columns.getSpec("main")
-	sampleAxisSpec := abundanceSpec.axesSpec[0]
 	variantAxisSpec := abundanceSpec.axesSpec[1]
 
 	hasSortFraction := !is_undefined(args.sortFractionColumnRef)
@@ -231,33 +231,12 @@ wf.body(func(args) {
 	// row per (sample, variant).
 	// With a subset, the abundance is the filtered primary. The per-variant tables below stay
 	// whole: they are lookups, and only variants with reads are scored.
-	readsBuilder := undefined
-	addReadsColumn := undefined
-	if is_undefined(filterColumn) {
-		readsBuilder = pframes.tsvFileBuilder()
-		readsBuilder.setAxisHeader(sampleAxisSpec.name, "sampleId")
-		readsBuilder.setAxisHeader(variantAxisSpec.name, "variantKey")
-		readsBuilder.add(columns.getColumn("main"), { header: "reads" })
-		addReadsColumn = readsBuilder.add
-	} else {
-		readsBuilder = pframes.tableBuilder("tsv").setColumnJoin("left")
-		readsBuilder.setAxisHeader(sampleAxisSpec.name, "sampleId")
-		readsBuilder.setAxisHeader(variantAxisSpec.name, "variantKey")
-		readsBuilder.addPrimary("main", {
-			__isPrimaryRef: "v1",
-			column: columns.getColumn("main"),
-			filter: filterColumn
-		}, { header: "reads" })
-		addReadsColumn = readsBuilder.addColumn
-	}
-	addReadsColumn(columns.getColumn("condition"), { header: "condition" })
-	addReadsColumn(columns.getColumn("gate"), { header: "gate" })
+	fraction := undefined
 	if hasSortFraction {
-		addReadsColumn(columns.getColumn("sortFraction"), { header: SORT_FRACTION_HEADER })
+		fraction = columns.getColumn("sortFraction")
 	}
-	readsBuilder.mem("16GiB")
-	readsBuilder.cpu(1)
-	readsTsv := readsBuilder.build()
+	readsTsv := exportInput(columns.getColumn("main"), columns.getColumn("condition"),
+		columns.getColumn("gate"), fraction, filterColumn)
 
 	// A second table because the count is per variant: in the reads table it would repeat per
 	// sample, and its absence would be a null column rather than a missing table. The sequence

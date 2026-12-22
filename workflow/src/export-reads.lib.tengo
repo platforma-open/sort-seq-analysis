@@ -1,0 +1,31 @@
+pt := import("@platforma-sdk/workflow-tengo:pt")
+feats := import("@platforma-sdk/workflow-tengo:feats")
+resources := import(":resources")
+
+// Use PTabler directly so memory can follow the size of the reads frame.
+export func(reads, condition, gate, fraction, subset) {
+	primary := pt.p.column("reads", reads)
+	metadata := [pt.p.column("condition", condition), pt.p.column("gate", gate)]
+	fields := [
+		pt.sc.axis(reads.spec.axesSpec[0]).alias("sampleId"),
+		pt.sc.axis(reads.spec.axesSpec[1]).alias("variantKey"),
+		pt.col("reads"), pt.col("condition"), pt.col("gate")
+	]
+	if !is_undefined(fraction) {
+		metadata = append(metadata, pt.p.column("sortFraction", fraction))
+		fields = append(fields, pt.col("sortFraction"))
+	}
+
+	wf := pt.workflow().cpu(1)
+	resources.sizeReads(wf, feats.hasBlobSize)
+	frame := undefined
+	if is_undefined(subset) {
+		frame = wf.frame(pt.p.full(primary, metadata...)).
+			select(pt.sc.numeric().fillNull(""), pt.sc.string().fillNull(""))
+	} else {
+		filtered := pt.p.inner(primary, pt.p.column("subset", subset))
+		frame = wf.frame(pt.p.outer(filtered, metadata...))
+	}
+	frame.select(fields...).save("reads.tsv")
+	return wf.run().getFile("reads.tsv")
+}

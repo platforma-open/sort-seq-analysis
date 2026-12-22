@@ -6,4 +6,13 @@ scoreRam := func() {
 		atLeast(f.gib(4)).staticFallback("16GiB")
 }
 
-export { scoreRam: scoreRam }
+// The compressed reads frame expands into a long table during export.
+sizeReads := func(wf, hasBlobSize) {
+	if hasBlobSize {
+		wf.memSlope(140)
+	} else {
+		wf.mem("16GiB")
+	}
+}
+
+export { scoreRam: scoreRam, sizeReads: sizeReads }
