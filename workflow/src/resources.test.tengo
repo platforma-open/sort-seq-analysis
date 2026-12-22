@@ -1,3 +1,5 @@
+ll := import("@platforma-sdk/workflow-tengo:ll")
+fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
 test := import("@platforma-sdk/workflow-tengo:test")
 units := import("@platforma-sdk/workflow-tengo:units")
 f := import("@platforma-sdk/workflow-tengo:exec.formula")
@@ -38,4 +40,19 @@ TestReadsExportMemory := func() {
 	resources.sizeReads(wf, true)
 	resources.sizeReads(wf, false)
 	test.isEqual([140, "16GiB"], calls)
+}
+
+TestScoreRetries := func() {
+	file := ll.toStrict({ _type: "resource", id: 1 })
+	for enabled in [false, true] {
+		cmd := resources.scoreBuilder(file, func(queue) {
+			test.isEqual("heavy", queue)
+			return enabled
+		})
+		for i, gib in (enabled ? [16, 32, 64] : [16]) {
+			if i > 0 { cmd = cmd._fallbackEntries().OOM[0].builder }
+			test.isEqual(gib * units.GiB, fallback.ramBytes(cmd._ramRequest()))
+		}
+		test.isTrue(is_undefined(cmd._fallbackEntries()), "no additional retries")
+	}
 }

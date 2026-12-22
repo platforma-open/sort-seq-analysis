@@ -17,11 +17,9 @@
 
 feats := import("@platforma-sdk/workflow-tengo:feats")
 wf := import("@platforma-sdk/workflow-tengo:workflow")
-exec := import("@platforma-sdk/workflow-tengo:exec")
 exportInput := import(":export-reads")
 resources := import(":resources")
 execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
-execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 render := import("@platforma-sdk/workflow-tengo:render")
@@ -33,10 +31,6 @@ scoreSw := assets.importSoftware("@platforma-open/milaboratories.sort-seq-analys
 buildColumnsTpl := assets.importTemplate(":build-columns")
 
 // Headers the computation reads; fixed here and in software/src/constants.py together.
-READS_FILE := "reads.tsv"
-VARIANTS_FILE := "variants.tsv"
-POSITIONS_FILE := "positions.tsv"
-PARENTS_FILE := "parents.tsv"
 PARAMS_FILE := "params.json"
 MANIFEST_FILE := "manifest.json"
 SORT_FRACTION_HEADER := "sortFraction"
@@ -323,12 +317,9 @@ wf.body(func(args) {
 	//////// Stage 4: one invocation, covering every condition ////////
 
 	// One call for every condition: nothing outside the arithmetic is per-condition.
-	execBuilder := exec.builder().
+	execBuilder := resources.scoreBuilder(readsTsv, execLimits.oomFallbacksSupported).
 		software(scoreSw).
-		resources({ onCPU: { cpu: 4, ram: resources.scoreRam() } }).
 		writeFile(PARAMS_FILE, canonical.encode(paramsPayload)).
-		addFile(READS_FILE, readsTsv, { tag: "reads" }).
-		arg("--reads").arg(READS_FILE).
 		arg("--params").arg(PARAMS_FILE).
 		arg("--out-dir").arg(".").
 		saveFileSet("scoreFiles", SCORE_FILE_REGEX).
@@ -337,24 +328,7 @@ wf.body(func(args) {
 		saveFileContent(MANIFEST_FILE).
 		saveStdoutStream()
 
-	if hasMutationCount {
-		execBuilder.addFile(VARIANTS_FILE, variantsTsv, { tag: "annotations" })
-		execBuilder.arg("--variants").arg(VARIANTS_FILE)
-	}
-	if hasParentResidue {
-		execBuilder.addFile(POSITIONS_FILE, positionsTsv, { tag: "annotations" })
-		execBuilder.arg("--positions").arg(POSITIONS_FILE)
-	}
-	if !is_undefined(parentsTsv) {
-		execBuilder.addFile(PARENTS_FILE, parentsTsv, { tag: "annotations" })
-		execBuilder.arg("--parents").arg(PARENTS_FILE)
-	}
-
-	// Without OOM reporting, oomRetry() starts with the largest retry
-	// allocation. Keep the original request on unsupported queues.
-	if execLimits.oomFallbacksSupported(execConstants.HEAVY_QUEUE) {
-		execBuilder.oomRetry()
-	}
+	resources.addAnnotations(execBuilder, variantsTsv, positionsTsv, parentsTsv)
 	score := execBuilder.run()
 
 	//////// Stage 5: construct the columns the manifest names ////////

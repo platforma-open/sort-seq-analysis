@@ -1,0 +1,35 @@
+self := import("@platforma-sdk/workflow-tengo:tpl")
+smart := import("@platforma-sdk/workflow-tengo:smart")
+exec := import("@platforma-sdk/workflow-tengo:exec")
+constants := import("@platforma-sdk/workflow-tengo:exec.constants")
+f := exec.formula
+resources := import(":resources")
+units := import("@platforma-sdk/workflow-tengo:units")
+
+// Render the SDK requests without launching any commands.
+self.defineOutputs("attempts")
+self.body(func(inputs) {
+	file := smart.createJsonResource("input")
+	cmd := resources.scoreBuilder(file, func(queue) { return true })
+	resources.addAnnotations(cmd, file, file, file)
+	cmd.cmd("true").saveStdoutStream()
+	attempts := []
+	for i := 0; i < 4; i++ {
+		plan := cmd._planWithoutFallbacks(false)
+		ast := plan.meta[constants.META_INPUT_MEM_FORMULA].getDataAsJson()
+		ram := func(bytes) {
+			return f.evaluateResource(ast, { size: func(files) {
+				total := 0
+				for name in files {
+					total += name == "variants.tsv" ? 2 * bytes : bytes
+				}
+				return total
+			} }, "ram")
+		}
+		attempts = append(attempts, { cpu: plan.st.cpuRequest, small: ram(1), large: ram(units.GiB) })
+		entries := cmd._fallbackEntries()
+		if is_undefined(entries) { break }
+		cmd = entries.OOM[0].builder
+	}
+	return { attempts: smart.createJsonResource(attempts) }
+})
