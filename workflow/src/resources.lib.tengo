@@ -1,8 +1,9 @@
 f := import("@platforma-sdk/workflow-tengo:exec.formula")
 
-// Allow twice the measured memory for the combined reads table.
+// Optional annotation tables can be larger than the reads table.
 scoreRam := func() {
-	return f.size("reads").times(15).plus(f.gib(1)).
+	annotations := f.size("annotations", { default: 0 }).times(11)
+	return f.size("reads").times(15).plus(annotations).plus(f.gib(1)).
 		atLeast(f.gib(4)).staticFallback("16GiB")
 }
 

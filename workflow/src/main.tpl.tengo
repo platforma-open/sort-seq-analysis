@@ -334,15 +334,15 @@ wf.body(func(args) {
 		saveStdoutStream()
 
 	if hasMutationCount {
-		execBuilder.addFile(VARIANTS_FILE, variantsTsv)
+		execBuilder.addFile(VARIANTS_FILE, variantsTsv, { tag: "annotations" })
 		execBuilder.arg("--variants").arg(VARIANTS_FILE)
 	}
 	if hasParentResidue {
-		execBuilder.addFile(POSITIONS_FILE, positionsTsv)
+		execBuilder.addFile(POSITIONS_FILE, positionsTsv, { tag: "annotations" })
 		execBuilder.arg("--positions").arg(POSITIONS_FILE)
 	}
 	if !is_undefined(parentsTsv) {
-		execBuilder.addFile(PARENTS_FILE, parentsTsv)
+		execBuilder.addFile(PARENTS_FILE, parentsTsv, { tag: "annotations" })
 		execBuilder.arg("--parents").arg(PARENTS_FILE)
 	}
 

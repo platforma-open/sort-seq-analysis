@@ -5,15 +5,27 @@ resources := import(":resources")
 
 TestScoreRam := func() {
 	ram := resources.scoreRam()
-	files := ["reads.tsv"]
-	ast := f.resolveAst(ram, { reads: files }, files)
-	eval := func(bytes) {
-		return f.evaluateResource(ast, { size: func(files) { return bytes } }, "test")
+	eval := func(reads, annotations) {
+		files := ["reads.tsv"]
+		tags := { reads: files }
+		if len(annotations) > 0 { tags.annotations = annotations }
+		for name in annotations { files = append(files, name) }
+		sizes := { "reads.tsv": reads, "variants.tsv": 2 * units.GiB, "parents.tsv": units.GiB, "positions.tsv": units.GiB }
+		size := func(names) {
+			total := 0
+			for name in names { total += sizes[name] }
+			return total
+		}
+		return f.evaluateResource(f.resolveAst(ram, tags, files), { size: size }, "test")
 	}
 
-	test.isEqual(4 * units.GiB, eval(100 * units.MiB))
-	test.isEqual(16 * units.GiB, eval(units.GiB))
-	test.isEqual(76 * units.GiB, eval(5 * units.GiB))
+	test.isEqual(4 * units.GiB, eval(100 * units.MiB, []))
+	test.isEqual(16 * units.GiB, eval(units.GiB, []))
+	test.isEqual(76 * units.GiB, eval(5 * units.GiB, []))
+	test.isEqual(38 * units.GiB, eval(units.GiB, ["variants.tsv"]))
+	test.isEqual(27 * units.GiB, eval(units.GiB, ["parents.tsv"]))
+	test.isEqual(49 * units.GiB, eval(units.GiB, ["variants.tsv", "parents.tsv"]))
+	test.isEqual(60 * units.GiB, eval(units.GiB, ["variants.tsv", "parents.tsv", "positions.tsv"]))
 	test.isEqual("16GiB", f.fallbackOf(ram))
 }
 
