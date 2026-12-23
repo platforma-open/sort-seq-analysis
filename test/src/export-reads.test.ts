@@ -1,6 +1,3 @@
-// After building workflow, with PL_ADDRESS set to a local Platforma backend:
-// pnpm --dir test exec vitest run --config golden/vitest.config.mts
-// The same headers and rows were verified against both export builders in 0573af5.
 import { ML, awaitStableState, tplTest } from "@platforma-sdk/test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 
@@ -35,7 +32,7 @@ const specs = {
 };
 
 // Compare the actual TSV before processing. A shared key must survive in both samples.
-tplTest(
+tplTest.skipIf(!process.env.PL_ADDRESS)(
   "export-reads with and without a subset",
   { timeout: 360000 },
   async ({ helper, driverKit }) => {
