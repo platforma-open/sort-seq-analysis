@@ -11,6 +11,7 @@
   "devDependencies": {
     "@milaboratories/ts-builder": "catalog:",
     "@milaboratories/ts-configs": "catalog:",
+    "@platforma-open/milaboratories.sort-seq-analysis.workflow": "workspace:*",
     "@platforma-sdk/test": "catalog:",
     "vitest": "catalog:"
   },

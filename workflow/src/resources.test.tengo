@@ -1,0 +1,82 @@
+ll := import("@platforma-sdk/workflow-tengo:ll")
+fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
+test := import("@platforma-sdk/workflow-tengo:test")
+units := import("@platforma-sdk/workflow-tengo:units")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+resources := import(":resources")
+
+TestScoreRam := func() {
+	ram := resources.scoreRam({})
+	eval := func(reads, annotations) {
+		files := ["reads.tsv"]
+		tags := { reads: files }
+		if len(annotations) > 0 { tags.annotations = annotations }
+		for name in annotations { files = append(files, name) }
+		sizes := { "reads.tsv": reads, "variants.tsv": 2 * units.GiB, "parents.tsv": units.GiB, "positions.tsv": units.GiB }
+		size := func(names) {
+			total := 0
+			for name in names { total += sizes[name] }
+			return total
+		}
+		return f.evaluateResource(f.resolveAst(ram, tags, files), { size: size }, "test")
+	}
+
+	test.isEqual(4 * units.GiB, eval(64 * units.MiB, []))
+	test.isEqual(44 * units.GiB, eval(units.GiB, []))
+	test.isEqual(216 * units.GiB, eval(5 * units.GiB, []))
+	test.isEqual(66 * units.GiB, eval(units.GiB, ["variants.tsv"]))
+	test.isEqual(55 * units.GiB, eval(units.GiB, ["parents.tsv"]))
+	test.isEqual(77 * units.GiB, eval(units.GiB, ["variants.tsv", "parents.tsv"]))
+	test.isEqual(88 * units.GiB, eval(units.GiB, ["variants.tsv", "parents.tsv", "positions.tsv"]))
+	// Recheck the reads-heavy cases with and without optional tables.
+	for point in [[157891765, 390013685, 4.371], [303928582, 390013685, 7.619],
+		[602402924, 390013685, 14.283], [602402924, 0, 8.943], [1144076051, 390013685, 19.32]] {
+		ast := f.resolveAst(ram, { reads: ["reads"], annotations: ["annotations"] }, ["reads", "annotations"])
+		bytes := f.evaluateResource(ast, { size: func(names) {
+			return names == ["reads"] ? point[0] : point[1]
+		} }, "ram")
+		test.isTrue(bytes >= int(2 * point[2] * units.GiB))
+	}
+	test.isEqual("16GiB", f.fallbackOf(ram))
+}
+
+TestReadsExportMemory := func() {
+	calls := []
+	wf := {
+		memSlope: func(value) { calls = append(calls, value) },
+		mem: func(value) { calls = append(calls, value) }
+	}
+	resources.sizeReads(wf, true)
+	resources.sizeReads(wf, false)
+	test.isEqual([140, "16GiB"], calls)
+}
+
+TestSparseGateFloor := func() {
+	request := func(inputGate, count, bytes) {
+		ranks := {}
+		for i := 1; i <= count; i++ { ranks[string(i)] = i }
+		ram := resources.scoreRam({ inputGate: inputGate, gateRanks: ranks })
+		ast := f.resolveAst(ram, { reads: ["reads.tsv"] }, ["reads.tsv"])
+		return f.evaluateResource(ast, { size: func(files) { return bytes } }, "ram")
+	}
+	test.isEqual(4 * units.GiB, request("input", 8, 1))
+	test.isEqual(16 * units.GiB, request("input", 9, 1))
+	test.isEqual(4 * units.GiB, request(undefined, 32, 1))
+	test.isEqual(16 * units.GiB, request("input", 32, 128 * units.MiB))
+	test.isEqual(44 * units.GiB, request("input", 32, units.GiB))
+}
+
+TestScoreRetries := func() {
+	file := ll.toStrict({ _type: "resource", id: 1 })
+	for enabled in [false, true] {
+		cmd := resources.scoreBuilder(file, {}, func(queue) {
+			test.isEqual("heavy", queue)
+			return enabled
+		})
+		for i, gib in (enabled ? [16, 32, 64] : [16]) {
+			if i > 0 { cmd = cmd._fallbackEntries().OOM[0].builder }
+			test.isEqual(gib * units.GiB, fallback.ramBytes(cmd._ramRequest()))
+		}
+		test.isTrue(is_undefined(cmd._fallbackEntries()), "no additional retries")
+	}
+}

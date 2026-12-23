@@ -15,8 +15,12 @@
 //   * pair, order or relate conditions;
 //   * decide which columns exist or what they declare. The manifest supplies both.
 
+feats := import("@platforma-sdk/workflow-tengo:feats")
 wf := import("@platforma-sdk/workflow-tengo:workflow")
-exec := import("@platforma-sdk/workflow-tengo:exec")
+exportPositions := import(":export-positions")
+exportInput := import(":export-reads")
+resources := import(":resources")
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 render := import("@platforma-sdk/workflow-tengo:render")
@@ -28,10 +32,6 @@ scoreSw := assets.importSoftware("@platforma-open/milaboratories.sort-seq-analys
 buildColumnsTpl := assets.importTemplate(":build-columns")
 
 // Headers the computation reads; fixed here and in software/src/constants.py together.
-READS_FILE := "reads.tsv"
-VARIANTS_FILE := "variants.tsv"
-POSITIONS_FILE := "positions.tsv"
-PARENTS_FILE := "parents.tsv"
 PARAMS_FILE := "params.json"
 MANIFEST_FILE := "manifest.json"
 SORT_FRACTION_HEADER := "sortFraction"
@@ -143,7 +143,6 @@ wf.body(func(args) {
 	inputGate := is_undefined(args.inputGate) ? undefined : pickedValue(args.inputGate)
 
 	abundanceSpec := columns.getSpec("main")
-	sampleAxisSpec := abundanceSpec.axesSpec[0]
 	variantAxisSpec := abundanceSpec.axesSpec[1]
 
 	hasSortFraction := !is_undefined(args.sortFractionColumnRef)
@@ -227,33 +226,12 @@ wf.body(func(args) {
 	// row per (sample, variant).
 	// With a subset, the abundance is the filtered primary. The per-variant tables below stay
 	// whole: they are lookups, and only variants with reads are scored.
-	readsBuilder := undefined
-	addReadsColumn := undefined
-	if is_undefined(filterColumn) {
-		readsBuilder = pframes.tsvFileBuilder()
-		readsBuilder.setAxisHeader(sampleAxisSpec.name, "sampleId")
-		readsBuilder.setAxisHeader(variantAxisSpec.name, "variantKey")
-		readsBuilder.add(columns.getColumn("main"), { header: "reads" })
-		addReadsColumn = readsBuilder.add
-	} else {
-		readsBuilder = pframes.tableBuilder("tsv").setColumnJoin("left")
-		readsBuilder.setAxisHeader(sampleAxisSpec.name, "sampleId")
-		readsBuilder.setAxisHeader(variantAxisSpec.name, "variantKey")
-		readsBuilder.addPrimary("main", {
-			__isPrimaryRef: "v1",
-			column: columns.getColumn("main"),
-			filter: filterColumn
-		}, { header: "reads" })
-		addReadsColumn = readsBuilder.addColumn
-	}
-	addReadsColumn(columns.getColumn("condition"), { header: "condition" })
-	addReadsColumn(columns.getColumn("gate"), { header: "gate" })
+	fraction := undefined
 	if hasSortFraction {
-		addReadsColumn(columns.getColumn("sortFraction"), { header: SORT_FRACTION_HEADER })
+		fraction = columns.getColumn("sortFraction")
 	}
-	readsBuilder.mem("16GiB")
-	readsBuilder.cpu(1)
-	readsTsv := readsBuilder.build()
+	readsTsv := exportInput(columns.getColumn("main"), columns.getColumn("condition"),
+		columns.getColumn("gate"), fraction, filterColumn)
 
 	// A second table because the count is per variant: in the reads table it would repeat per
 	// sample, and its absence would be a null column rather than a missing table. The sequence
@@ -274,7 +252,9 @@ wf.body(func(args) {
 			variantsBuilder.setAxisHeader(proteinAxisSpec, "proteinKey")
 			variantsBuilder.add(proteinLinker, { header: "link" })
 		}
-		variantsBuilder.mem("8GiB")
+		// Older backends cannot determine input size.
+		// Preserve the previous 8 GiB allocation on those backends.
+		if !feats.hasBlobSize { variantsBuilder.mem("8GiB") }
 		variantsBuilder.cpu(1)
 		variantsTsv = variantsBuilder.build()
 	}
@@ -287,7 +267,9 @@ wf.body(func(args) {
 		parentsBuilder.setAxisHeader(variantAxisSpec.name, "variantKey")
 		parentsBuilder.setAxisHeader(parentLinkAxisSpec, "parentId")
 		parentsBuilder.add(parentLinker, { header: "link" })
-		parentsBuilder.mem("8GiB")
+		// Older backends cannot determine input size.
+		// Preserve the previous 8 GiB allocation on those backends.
+		if !feats.hasBlobSize { parentsBuilder.mem("8GiB") }
 		parentsBuilder.cpu(1)
 		parentsTsv = parentsBuilder.build()
 	}
@@ -296,13 +278,7 @@ wf.body(func(args) {
 	// own codon numbering against.
 	positionsTsv := undefined
 	if hasParentResidue {
-		positionsBuilder := pframes.tsvFileBuilder()
-		positionsBuilder.setAxisHeader("pl7.app/repertoire/parentId", "parentId")
-		positionsBuilder.setAxisHeader("pl7.app/repertoire/position", "position")
-		positionsBuilder.add(parentResidueColumns[0], { header: "residue" })
-		positionsBuilder.mem("4GiB")
-		positionsBuilder.cpu(1)
-		positionsTsv = positionsBuilder.build()
+		positionsTsv = exportPositions(parentResidueColumns[0])
 	}
 
 	//////// Stage 3: the parameter document ////////
@@ -336,13 +312,9 @@ wf.body(func(args) {
 	//////// Stage 4: one invocation, covering every condition ////////
 
 	// One call for every condition: nothing outside the arithmetic is per-condition.
-	execBuilder := exec.builder().
+	execBuilder := resources.scoreBuilder(readsTsv, paramsPayload, execLimits.oomFallbacksSupported).
 		software(scoreSw).
-		mem("16GiB").
-		cpu(4).
 		writeFile(PARAMS_FILE, canonical.encode(paramsPayload)).
-		addFile(READS_FILE, readsTsv).
-		arg("--reads").arg(READS_FILE).
 		arg("--params").arg(PARAMS_FILE).
 		arg("--out-dir").arg(".").
 		saveFileSet("scoreFiles", SCORE_FILE_REGEX).
@@ -351,19 +323,7 @@ wf.body(func(args) {
 		saveFileContent(MANIFEST_FILE).
 		saveStdoutStream()
 
-	if hasMutationCount {
-		execBuilder.addFile(VARIANTS_FILE, variantsTsv)
-		execBuilder.arg("--variants").arg(VARIANTS_FILE)
-	}
-	if hasParentResidue {
-		execBuilder.addFile(POSITIONS_FILE, positionsTsv)
-		execBuilder.arg("--positions").arg(POSITIONS_FILE)
-	}
-	if !is_undefined(parentsTsv) {
-		execBuilder.addFile(PARENTS_FILE, parentsTsv)
-		execBuilder.arg("--parents").arg(PARENTS_FILE)
-	}
-
+	resources.addAnnotations(execBuilder, variantsTsv, positionsTsv, parentsTsv)
 	score := execBuilder.run()
 
 	//////// Stage 5: construct the columns the manifest names ////////

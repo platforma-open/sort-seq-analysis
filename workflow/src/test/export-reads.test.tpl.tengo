@@ -1,0 +1,14 @@
+self := import("@platforma-sdk/workflow-tengo:tpl")
+file := import("@platforma-sdk/workflow-tengo:file")
+exportPositions := import(":export-positions")
+exportInput := import(":export-reads")
+
+self.defineOutputs("plain", "filtered", "positions")
+self.body(func(inputs) {
+	col := func(id) { return { spec: inputs.specs[id], data: inputs[id] } }
+	return {
+		positions: file.exportFile(exportPositions(col("residue"))),
+		plain: file.exportFile(exportInput(col("abundance"), col("first"), col("second"), undefined, undefined)),
+		filtered: file.exportFile(exportInput(col("abundance"), col("first"), col("second"), col("fraction"), col("subset")))
+	}
+})
