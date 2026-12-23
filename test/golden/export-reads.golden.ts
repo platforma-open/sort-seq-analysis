@@ -7,6 +7,15 @@ import { deepStrictEqual, strictEqual } from "node:assert";
 const sample = { name: "pl7.app/sampleId", type: "String" };
 const key = { name: "pl7.app/vdj/clonotypeKey", type: "String" };
 const specs = {
+  residue: {
+    kind: "PColumn",
+    name: "pl7.app/repertoire/parentResidue",
+    valueType: "String",
+    axesSpec: [
+      { name: "pl7.app/repertoire/parentId", type: "String" },
+      { name: "pl7.app/repertoire/position", type: "String" },
+    ],
+  },
   abundance: {
     kind: "PColumn",
     name: "pl7.app/vdj/readCount",
@@ -33,7 +42,7 @@ tplTest(
     const result = await helper.renderTemplate(
       false,
       { type: "from-file", path: "../workflow/dist/tengo/tpl/test.export-reads.test.plj.gz" },
-      ["plain", "filtered"],
+      ["plain", "filtered", "positions"],
       (tx) => {
         const column = (keyLength: number, data: Record<string, number | string>) => {
           const ref = tx.createStruct(
@@ -45,6 +54,7 @@ tplTest(
         };
         return {
           specs: tx.createValue(ML.Pl.JsonObject, JSON.stringify(specs)),
+          residue: column(2, { '["p1","2"]': "A", '["p2","1"]': "Q" }),
           abundance: column(2, {
             '["s1","k1"]': 10,
             '["s1","k2"]': 5,
@@ -60,7 +70,7 @@ tplTest(
     );
 
     const checkRows = async (
-      output: "plain" | "filtered",
+      output: "plain" | "filtered" | "positions",
       expectedHeader: string,
       expected: string[],
     ) => {
@@ -78,6 +88,7 @@ tplTest(
       deepStrictEqual(data.sort(), expected);
     };
 
+    await checkRows("positions", "parentId\tposition\tresidue", ["p1\t2\tA", "p2\t1\tQ"]);
     await checkRows("plain", "sampleId\tvariantKey\treads\tcondition\tgate", [
       "s1\tk1\t10\tc1\tg1",
       "s1\tk2\t5\tc1\tg1",

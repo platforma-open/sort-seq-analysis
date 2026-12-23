@@ -17,6 +17,7 @@
 
 feats := import("@platforma-sdk/workflow-tengo:feats")
 wf := import("@platforma-sdk/workflow-tengo:workflow")
+exportPositions := import(":export-positions")
 exportInput := import(":export-reads")
 resources := import(":resources")
 execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
@@ -277,13 +278,7 @@ wf.body(func(args) {
 	// own codon numbering against.
 	positionsTsv := undefined
 	if hasParentResidue {
-		positionsBuilder := pframes.tsvFileBuilder()
-		positionsBuilder.setAxisHeader("pl7.app/repertoire/parentId", "parentId")
-		positionsBuilder.setAxisHeader("pl7.app/repertoire/position", "position")
-		positionsBuilder.add(parentResidueColumns[0], { header: "residue" })
-		positionsBuilder.mem("4GiB")
-		positionsBuilder.cpu(1)
-		positionsTsv = positionsBuilder.build()
+		positionsTsv = exportPositions(parentResidueColumns[0])
 	}
 
 	//////// Stage 3: the parameter document ////////

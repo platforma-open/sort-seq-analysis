@@ -1,0 +1,15 @@
+pt := import("@platforma-sdk/workflow-tengo:pt")
+units := import("@platforma-sdk/workflow-tengo:units")
+
+// A flat formula keeps the 4 GiB initial grant and allows PTabler to retry on OOM.
+export func(residue) {
+	wf := pt.workflow().cpu(1).memSlope(0).memIntercept(4 * units.GiB).memFloor(4 * units.GiB)
+	wf.frame(pt.p.column("residue", residue)).
+		select(pt.sc.numeric().fillNull(""), pt.sc.string().fillNull("")).
+		select(
+			pt.sc.axis(residue.spec.axesSpec[0]).alias("parentId"),
+			pt.sc.axis(residue.spec.axesSpec[1]).alias("position"),
+			pt.col("residue")
+		).save("positions.tsv")
+	return wf.run().getFile("positions.tsv")
+}
