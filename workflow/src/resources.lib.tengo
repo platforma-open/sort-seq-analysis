@@ -5,10 +5,13 @@ f := import("@platforma-sdk/workflow-tengo:exec.formula")
 // Scoring expands the reads table across gates. Budget twice the measured
 // peak for reads-heavy runs, keeping the separate allowance for annotations.
 // Backends without resource formulas use the previous 16 GiB request.
-scoreRam := func() {
+scoreRam := func(params) {
+	// With an input gate, scoring fills missing variant/gate pairs. Sparse
+	// reads can hide a large grid, so retain the old minimum above eight gates.
+	minGiB := !is_undefined(params.inputGate) && len(params.gateRanks) > 8 ? 16 : 4
 	annotations := f.size("annotations", { default: 0 }).times(11)
 	return f.size("reads").times(43).plus(annotations).plus(f.gib(1)).
-		atLeast(f.gib(4)).staticFallback("16GiB")
+		atLeast(f.gib(minGiB)).staticFallback("16GiB")
 }
 
 // The compressed reads frame expands into a long table during export.
@@ -27,10 +30,10 @@ VARIANTS_FILE := "variants.tsv"
 POSITIONS_FILE := "positions.tsv"
 PARENTS_FILE := "parents.tsv"
 
-scoreBuilder := func(reads, supportsRetry) {
+scoreBuilder := func(reads, params, supportsRetry) {
 	queue := execConstants.HEAVY_QUEUE
 	cmd := exec.builder().
-		resources({ queue: queue, onCPU: { cpu: 4, ram: scoreRam() } }).
+		resources({ queue: queue, onCPU: { cpu: 4, ram: scoreRam(params) } }).
 		addFile(READS_FILE, reads, { tag: "reads" }).
 		arg("--reads").arg(READS_FILE)
 	// Without OOM reporting, oomRetry() starts with the largest retry

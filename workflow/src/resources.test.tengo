@@ -6,7 +6,7 @@ f := import("@platforma-sdk/workflow-tengo:exec.formula")
 resources := import(":resources")
 
 TestScoreRam := func() {
-	ram := resources.scoreRam()
+	ram := resources.scoreRam({})
 	eval := func(reads, annotations) {
 		files := ["reads.tsv"]
 		tags := { reads: files }
@@ -51,10 +51,25 @@ TestReadsExportMemory := func() {
 	test.isEqual([140, "16GiB"], calls)
 }
 
+TestSparseGateFloor := func() {
+	request := func(inputGate, count, bytes) {
+		ranks := {}
+		for i := 1; i <= count; i++ { ranks[string(i)] = i }
+		ram := resources.scoreRam({ inputGate: inputGate, gateRanks: ranks })
+		ast := f.resolveAst(ram, { reads: ["reads.tsv"] }, ["reads.tsv"])
+		return f.evaluateResource(ast, { size: func(files) { return bytes } }, "ram")
+	}
+	test.isEqual(4 * units.GiB, request("input", 8, 1))
+	test.isEqual(16 * units.GiB, request("input", 9, 1))
+	test.isEqual(4 * units.GiB, request(undefined, 32, 1))
+	test.isEqual(16 * units.GiB, request("input", 32, 128 * units.MiB))
+	test.isEqual(44 * units.GiB, request("input", 32, units.GiB))
+}
+
 TestScoreRetries := func() {
 	file := ll.toStrict({ _type: "resource", id: 1 })
 	for enabled in [false, true] {
-		cmd := resources.scoreBuilder(file, func(queue) {
+		cmd := resources.scoreBuilder(file, {}, func(queue) {
 			test.isEqual("heavy", queue)
 			return enabled
 		})

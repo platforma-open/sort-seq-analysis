@@ -10,7 +10,9 @@ units := import("@platforma-sdk/workflow-tengo:units")
 self.defineOutputs("attempts")
 self.body(func(inputs) {
 	file := smart.createJsonResource("input")
-	cmd := resources.scoreBuilder(file, func(queue) { return true })
+	ranks := {}
+	for i := 1; i <= 9; i++ { ranks[string(i)] = i }
+	cmd := resources.scoreBuilder(file, { inputGate: "input", gateRanks: ranks }, func(queue) { return true })
 	resources.addAnnotations(cmd, file, file, file)
 	cmd.cmd("true").saveStdoutStream()
 	attempts := []

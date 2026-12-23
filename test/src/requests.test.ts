@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 // Build the workflow first. Rendering a plan requires a backend, but runs no jobs.
 tplTest.skipIf(!process.env.PL_ADDRESS)(
-  "Scoring keeps four CPUs and doubles reads and annotation requests",
+  "Scoring with an input gate and nine ranked gates doubles the floor and size-based requests",
   async ({ helper }) => {
     const result = await helper.renderTemplate(
       false,
@@ -24,9 +24,9 @@ tplTest.skipIf(!process.env.PL_ADDRESS)(
     );
     const GiB = 2 ** 30;
     deepStrictEqual(attempts, [
-      { cpu: 4, small: 4 * GiB, large: 88 * GiB },
-      { cpu: 4, small: 8 * GiB, large: 176 * GiB },
-      { cpu: 4, small: 16 * GiB, large: 352 * GiB },
+      { cpu: 4, small: 16 * GiB, large: 88 * GiB },
+      { cpu: 4, small: 32 * GiB, large: 176 * GiB },
+      { cpu: 4, small: 64 * GiB, large: 352 * GiB },
     ]);
   },
 );

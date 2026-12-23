@@ -312,7 +312,7 @@ wf.body(func(args) {
 	//////// Stage 4: one invocation, covering every condition ////////
 
 	// One call for every condition: nothing outside the arithmetic is per-condition.
-	execBuilder := resources.scoreBuilder(readsTsv, execLimits.oomFallbacksSupported).
+	execBuilder := resources.scoreBuilder(readsTsv, paramsPayload, execLimits.oomFallbacksSupported).
 		software(scoreSw).
 		writeFile(PARAMS_FILE, canonical.encode(paramsPayload)).
 		arg("--params").arg(PARAMS_FILE).
