@@ -2,11 +2,12 @@ exec := import("@platforma-sdk/workflow-tengo:exec")
 execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 f := import("@platforma-sdk/workflow-tengo:exec.formula")
 
-// Optional annotation tables can be larger than the reads table.
+// Scoring expands the reads table across gates. Budget twice the measured
+// peak for reads-heavy runs, keeping the separate allowance for annotations.
 // Backends without resource formulas use the previous 16 GiB request.
 scoreRam := func() {
 	annotations := f.size("annotations", { default: 0 }).times(11)
-	return f.size("reads").times(15).plus(annotations).plus(f.gib(1)).
+	return f.size("reads").times(43).plus(annotations).plus(f.gib(1)).
 		atLeast(f.gib(4)).staticFallback("16GiB")
 }
 

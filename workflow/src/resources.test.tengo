@@ -21,13 +21,22 @@ TestScoreRam := func() {
 		return f.evaluateResource(f.resolveAst(ram, tags, files), { size: size }, "test")
 	}
 
-	test.isEqual(4 * units.GiB, eval(100 * units.MiB, []))
-	test.isEqual(16 * units.GiB, eval(units.GiB, []))
-	test.isEqual(76 * units.GiB, eval(5 * units.GiB, []))
-	test.isEqual(38 * units.GiB, eval(units.GiB, ["variants.tsv"]))
-	test.isEqual(27 * units.GiB, eval(units.GiB, ["parents.tsv"]))
-	test.isEqual(49 * units.GiB, eval(units.GiB, ["variants.tsv", "parents.tsv"]))
-	test.isEqual(60 * units.GiB, eval(units.GiB, ["variants.tsv", "parents.tsv", "positions.tsv"]))
+	test.isEqual(4 * units.GiB, eval(64 * units.MiB, []))
+	test.isEqual(44 * units.GiB, eval(units.GiB, []))
+	test.isEqual(216 * units.GiB, eval(5 * units.GiB, []))
+	test.isEqual(66 * units.GiB, eval(units.GiB, ["variants.tsv"]))
+	test.isEqual(55 * units.GiB, eval(units.GiB, ["parents.tsv"]))
+	test.isEqual(77 * units.GiB, eval(units.GiB, ["variants.tsv", "parents.tsv"]))
+	test.isEqual(88 * units.GiB, eval(units.GiB, ["variants.tsv", "parents.tsv", "positions.tsv"]))
+	// Recheck the reads-heavy cases with and without optional tables.
+	for point in [[157891765, 390013685, 4.371], [303928582, 390013685, 7.619],
+		[602402924, 390013685, 14.283], [602402924, 0, 8.943], [1144076051, 390013685, 19.32]] {
+		ast := f.resolveAst(ram, { reads: ["reads"], annotations: ["annotations"] }, ["reads", "annotations"])
+		bytes := f.evaluateResource(ast, { size: func(names) {
+			return names == ["reads"] ? point[0] : point[1]
+		} }, "ram")
+		test.isTrue(bytes >= int(2 * point[2] * units.GiB))
+	}
 	test.isEqual("16GiB", f.fallbackOf(ram))
 }
 
